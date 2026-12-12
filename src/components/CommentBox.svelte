@@ -10,11 +10,19 @@
   const editor: EditorState = $state({
     content: '',
     showPreview: false,
+    showVerification: false,
     submitting: false,
     error: '',
     active: true,
   });
   let captcha = $state<HTMLDivElement>();
+  let textarea: HTMLTextAreaElement;
+  function cancelVerification() {
+    editor.verification?.abort();
+    requestAnimationFrame(() => {
+      if (editor.active && !editor.submitting) textarea.focus({ preventScroll: true });
+    });
+  }
   onDestroy(() => {
     editor.active = false;
     editor.verification?.abort();
@@ -26,6 +34,10 @@
   const model = app.state;
   const config = $derived(app.config);
   const locale = $derived(config.locale);
+  const cancelLabel = $derived(
+    config.lang.toLowerCase() === 'zh-tw' ? '取消驗證' :
+    config.lang.toLowerCase().startsWith('zh') ? '取消验证' : 'Cancel verification',
+  );
   const id = $props.id();
   let preview = $state('');
   let previewError = $state('');
@@ -72,14 +84,14 @@
     </div>
   {/if}
   <form
-    class="min-w-0 w-full m-[0.5em] [border:var(--sds-border)] border-sBorder rounded-[0.75em] bg-sBg shadow-[var(--sds-box-shadow)]"
+    class="relative isolate min-w-0 w-full m-[0.5em] [border:var(--sds-border)] border-sBorder rounded-[0.75em] bg-sBg shadow-[var(--sds-box-shadow)]"
     onsubmit={(event) => {
       event.preventDefault();
       void submit();
     }}
   >
     {#if config.login !== 'force' && config.meta.length && !model.user?.token}
-      <div class="flex overflow-hidden px-1 bb-2 rounded-t-[0.75em] max-[580px]:block">
+      <div inert={editor.showVerification} class="flex overflow-hidden px-1 bb-2 rounded-t-[0.75em] max-[580px]:block">
         {#each config.meta as kind}
           <div class="max-[580px]:[&:not(:last-child)]:bb-2 min-w-0 flex flex-1">
             <label
@@ -102,6 +114,8 @@
       </div>
     {/if}
     <textarea
+      bind:this={textarea}
+      inert={editor.showVerification}
       class="block resize-y w-[calc(100%-1em)] min-h-[8.75em] mx-[0.5em] my-[0.75em] border-none rounded-[0.5em] bg-transparent text-sColor text-[0.875em] outline-none [transition:background_0.25s] focus:bg-sBgLight disabled:cursor-not-allowed"
       aria-label={locale.placeholder}
       placeholder={reply ? `@${reply.nick}` : locale.placeholder}
@@ -116,17 +130,14 @@
       }}></textarea>
     {#if editor.error}<div role="alert" class="mx-[0.5em] my-[1em] px-[1em] py-[0.5em] border border-dashed border-sWarning rounded-5px bg-sWarningBg text-sWarning text-[0.875em]">{editor.error}</div>{/if}
     {#if editor.showPreview}
-      <div class="px-[0.5em] pb-[0.5em]">
+      <div inert={editor.showVerification} class="px-[0.5em] pb-[0.5em]">
         <hr />
         <h4 class="m-[0.25em] text-[0.9375em] font-bold">{locale.preview}</h4>
         {#if previewError}<p role="alert">{previewError}</p>{/if}
         <div class={config.commentClassName || 'sds-content'}>{@html preview}</div>
       </div>
     {/if}
-    {#if config.turnstileKey}
-      <div bind:this={captcha} class="flex justify-center"></div>
-    {/if}
-    <div class="mx-[0.75em] my-[0.5em] flex flex-wrap gap-2">
+    <div inert={editor.showVerification} class="mx-[0.75em] my-[0.5em] flex flex-wrap gap-2">
       <div class="flex flex-grow-2 items-center">
         <a
           title="Markdown Guide"
@@ -152,14 +163,45 @@
           {:else}<CommonButton onclick={app.signIn}>{locale.login}</CommonButton>{/if}
         {/if}
         {#if config.login !== 'force' || model.user?.token}
-          <CommonButton type="submit" primary disabled={editor.submitting}
-            >{#if editor.submitting}<LoadingIcon
-                size={16}
-              />{:else}{locale.submit}{/if}</CommonButton
-          >
+          <CommonButton type="submit" primary disabled={editor.submitting}>
+            <span class="relative block">
+              <span class:opacity-0={editor.submitting}>{locale.submit}</span>
+              {#if editor.submitting}
+                <span class="absolute inset-0 flex items-center justify-center"><LoadingIcon size={16} /></span>
+              {/if}
+            </span>
+          </CommonButton>
         {/if}
       </div>
     </div>
+    {#if config.turnstileKey || config.recaptchaV3Key}
+      <div
+        inert={!editor.showVerification}
+        class={[
+          'absolute inset-0 z-10 flex flex-col items-center leading-[0] [border-radius:inherit]',
+          editor.showVerification
+            ? 'backdrop-blur-[4px] [background-color:color-mix(in_srgb,var(--sds-bg-color,var(--sds-bgcolor))_35%,transparent)] motion-safe:[transition:opacity_120ms]'
+            : 'pointer-events-none opacity-0',
+        ]}
+      >
+        <div class="flex-1"></div>
+        <div bind:this={captcha} class="peer flex w-full shrink-0 justify-center"></div>
+        {#if editor.showVerification}
+          <div class="hidden peer-empty:flex text-sColor"><LoadingIcon /></div>
+          <div class="flex-1 min-h-[36px]">
+            <button
+              type="button"
+              class="inline-flex h-[36px] w-[36px] items-center justify-center border-none bg-transparent p-0 cursor-pointer"
+              title={cancelLabel}
+              aria-label={cancelLabel}
+              onclick={cancelVerification}><CloseIcon /></button
+            >
+          </div>
+        {:else}
+          <div class="flex-1"></div>
+        {/if}
+      </div>
+    {/if}
   </form>
   {#if reply}
     <button

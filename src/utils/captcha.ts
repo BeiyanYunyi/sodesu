@@ -4,7 +4,7 @@ interface Turnstile {
     options: {
       sitekey: string;
       action: string;
-      size: 'compact';
+      size: 'normal' | 'compact';
       callback: (token: string) => void;
       'error-callback': () => void;
       'expired-callback': () => void;
@@ -89,7 +89,7 @@ async function turnstile(key: string, container: HTMLElement, signal: AbortSigna
       id = api.render(container, {
         sitekey: key,
         action: 'social',
-        size: 'compact',
+        size: container.clientWidth >= 332 ? 'normal' : 'compact',
         callback: resolve,
         'error-callback': fail,
         'timeout-callback': fail,

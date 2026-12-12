@@ -75,7 +75,7 @@ describe('Svelte app lifecycle and interactions', () => {
       expect(ready).not.toHaveBeenCalled();
       expect(render).toHaveBeenCalledExactlyOnceWith(
         expect.any(HTMLElement),
-        expect.objectContaining({ sitekey: 'site', action: 'social' }),
+        expect.objectContaining({ sitekey: 'site', action: 'social', size: 'compact' }),
       );
       vi.mocked(addComment).mockResolvedValueOnce({ errno: 0, data: comment(3) } as never);
       render.mock.calls[0][1].callback('verified');
@@ -84,6 +84,101 @@ describe('Svelte app lifecycle and interactions', () => {
       expect(vi.mocked(addComment).mock.calls[0][0].comment.turnstile).toBe('verified');
     } finally {
       script.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('delays the Turnstile overlay and releases the form before the POST completes', async () => {
+    const { root } = create({ turnstileKey: 'site' });
+    const input = root.querySelector('textarea')!;
+    const form = input.form!;
+    const overlay = form.querySelector<HTMLElement>('div.absolute')!;
+    Object.defineProperty(overlay.querySelector('.peer'), 'clientWidth', { value: 332 });
+    const render = vi.fn().mockReturnValue('widget');
+    vi.stubGlobal('turnstile', { render, remove: vi.fn() });
+    vi.mocked(addComment).mockImplementationOnce(() => new Promise(() => {}));
+    await fireEvent.input(input, { target: { value: 'draft' } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await fireEvent.submit(form);
+      expect(render.mock.calls[0][1].size).toBe('normal');
+      await vi.advanceTimersByTimeAsync(149);
+      expect(overlay.inert).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(overlay.inert).toBe(false);
+      expect(form.firstElementChild).toHaveProperty('inert', true);
+      expect(overlay.previousElementSibling).toHaveProperty('inert', true);
+      render.mock.calls[0][1]['error-callback']();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(overlay.inert).toBe(true);
+      expect(input.disabled).toBe(false);
+      expect(input.value).toBe('draft');
+      expect(addComment).not.toHaveBeenCalled();
+      await fireEvent.submit(form);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(overlay.inert).toBe(false);
+      render.mock.calls[1][1].callback('verified');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(overlay.inert).toBe(true);
+      expect(overlay.previousElementSibling).toHaveProperty('inert', false);
+      expect(addComment).toHaveBeenCalledOnce();
+      expect(input.disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['turnstileKey', 'turnstile', 'challenges.cloudflare.com'],
+    ['recaptchaV3Key', 'grecaptcha', 'www.recaptcha.net'],
+  ])('lets the author cancel while the %s script is pending', async (key, sdk, host) => {
+    const { root, query } = create({ [key]: 'site' });
+    const input = root.querySelector('textarea')!;
+    await fireEvent.input(input, { target: { value: 'copy this draft' } });
+    await fireEvent.submit(input.form!);
+    const script = document.querySelector(`script[src^="https://${host}/"]`)!;
+    const render = vi.fn();
+    try {
+      await fireEvent.click(await query.findByRole('button', { name: 'Cancel verification' }));
+      await waitFor(() => expect(document.activeElement).toBe(input));
+      expect(input.disabled).toBe(false);
+      expect(input.inert).toBe(false);
+      expect(input.value).toBe('copy this draft');
+      expect(query.queryByRole('alert')).toBeNull();
+      vi.stubGlobal(sdk, { render, ready: (fn: () => void) => fn() });
+      await fireEvent.load(script);
+      expect(render).not.toHaveBeenCalled();
+      expect(addComment).not.toHaveBeenCalled();
+    } finally {
+      script.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('cancels an active Turnstile challenge without closing the reply or sending a late token', async () => {
+    const { root, query } = create({ turnstileKey: 'site' });
+    await fireEvent.click(await query.findByRole('button', { name: 'Reply' }));
+    const input = root.querySelector<HTMLTextAreaElement>('.sds-comment form textarea')!;
+    const render = vi.fn().mockReturnValue('widget');
+    const remove = vi.fn();
+    vi.stubGlobal('turnstile', { render, remove });
+    try {
+      await fireEvent.input(input, { target: { value: 'reply draft' } });
+      await fireEvent.submit(input.form!);
+      await fireEvent.click(await query.findByRole('button', { name: 'Cancel verification' }));
+      await waitFor(() => expect(remove).toHaveBeenCalledWith('widget'));
+      expect(input.isConnected).toBe(true);
+      expect(input.value).toBe('reply draft');
+      await fireEvent.submit(input.form!);
+      expect(render).toHaveBeenCalledTimes(2);
+      render.mock.calls[0][1].callback('stale');
+      await Promise.resolve();
+      expect(addComment).not.toHaveBeenCalled();
+      expect(input.disabled).toBe(true);
+      render.mock.calls[1][1]['error-callback']();
+      await waitFor(() => expect(input.disabled).toBe(false));
+    } finally {
       vi.unstubAllGlobals();
     }
   });

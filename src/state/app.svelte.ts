@@ -29,6 +29,7 @@ export interface ReplyTarget {
 }
 export interface EditorState {
   verification?: AbortController;
+  showVerification: boolean;
   content: string;
   showPreview: boolean;
   submitting: boolean;
@@ -185,7 +186,19 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
       if (turnstileKey || recaptchaV3Key) {
         const controller = new AbortController();
         editor.verification = controller;
-        const tokens = await verifyCaptcha(config, captcha, controller);
+        const timer = setTimeout(() => {
+          editor.showVerification = true;
+        }, 150);
+        try {
+          Object.assign(comment, await verifyCaptcha(config, captcha, controller));
+        } catch (error) {
+          if (controller.signal.aborted && controller.signal.reason?.name === 'AbortError') return;
+          throw error;
+        } finally {
+          clearTimeout(timer);
+          editor.showVerification = false;
+          editor.verification = undefined;
+        }
         if (
           !active ||
           !editor.active ||
@@ -195,7 +208,6 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
           config.recaptchaV3Key !== recaptchaV3Key
         )
           return;
-        Object.assign(comment, tokens);
       }
       const result = await addComment({
         serverURL: config.serverURL,
@@ -223,7 +235,6 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
       if (active && editor.active && epoch === generation)
         editor.error = error instanceof Error ? error.message : String(error);
     } finally {
-      editor.verification = undefined;
       if (editor.active) editor.submitting = false;
     }
   }
