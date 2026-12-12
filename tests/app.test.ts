@@ -56,6 +56,38 @@ afterEach(async () => {
 });
 
 describe('Svelte app lifecycle and interactions', () => {
+  it('renders Turnstile directly after loading the async script', async () => {
+    const { root } = create({ turnstileKey: 'site' });
+    const input = root.querySelector('textarea')!;
+    await fireEvent.input(input, { target: { value: 'draft' } });
+    await fireEvent.submit(input.form!);
+    const script = document.querySelector(
+      'script[src^="https://challenges.cloudflare.com/turnstile/"]',
+    )!;
+    const ready = vi.fn(() => {
+      throw new Error('Remove async/defer before using turnstile.ready()');
+    });
+    const render = vi.fn().mockReturnValue('widget');
+    const remove = vi.fn();
+    vi.stubGlobal('turnstile', { ready, render, remove });
+    try {
+      await fireEvent.load(script);
+      expect(ready).not.toHaveBeenCalled();
+      expect(render).toHaveBeenCalledExactlyOnceWith(
+        expect.any(HTMLElement),
+        expect.objectContaining({ sitekey: 'site', action: 'social' }),
+      );
+      vi.mocked(addComment).mockResolvedValueOnce({ errno: 0, data: comment(3) } as never);
+      render.mock.calls[0][1].callback('verified');
+      await waitFor(() => expect(input.value).toBe(''));
+      expect(remove).toHaveBeenCalledWith('widget');
+      expect(vi.mocked(addComment).mock.calls[0][0].comment.turnstile).toBe('verified');
+    } finally {
+      script.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('retains initial comments while revalidating, then replaces them before pagination', async () => {
     let finish!: (value: ReturnType<typeof response>) => void;
     vi.mocked(getComment).mockImplementationOnce(

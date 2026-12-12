@@ -1,5 +1,5 @@
 export const contentClasses =
-  "mb-[0.75em] pt-[0.625em] text-[0.875em] leading-[2] [overflow-wrap:break-word]";
+  'mb-[0.75em] pt-[0.625em] text-[0.875em] leading-[2] [overflow-wrap:break-word]';
 
 export const contentStyles = `.sds-content pre, .sds-content pre[class*="language-"] {
     background: var(--sds-code-bg-color, var(--sds-code-bgcolor));

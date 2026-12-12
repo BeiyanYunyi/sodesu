@@ -5,6 +5,7 @@ import { starkdown } from 'starkdown';
 import type SodesuInitOptions from '../types/SodesuInitOptions';
 import { getConfig } from '../vendor/waline/utils/config';
 import { getWordNumber } from '../vendor/waline/utils/wordCount';
+import { verifyCaptcha } from '../utils/captcha';
 
 export const APP_CONTEXT = Symbol('sodesu');
 export const sortKeys = {
@@ -27,6 +28,7 @@ export interface ReplyTarget {
   nick: string;
 }
 export interface EditorState {
+  verification?: AbortController;
   content: string;
   showPreview: boolean;
   submitting: boolean;
@@ -128,7 +130,7 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
     if (resetEditor) state.editorRevision++;
     return load();
   }
-  async function submit(editor: EditorState, reply?: ReplyTarget) {
+  async function submit(editor: EditorState, captcha?: HTMLElement, reply?: ReplyTarget) {
     if (
       editor.submitting ||
       !editor.content.trim() ||
@@ -179,6 +181,22 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
     editor.submitting = true;
     editor.error = '';
     try {
+      const { turnstileKey, recaptchaV3Key } = config;
+      if (turnstileKey || recaptchaV3Key) {
+        const controller = new AbortController();
+        editor.verification = controller;
+        const tokens = await verifyCaptcha(config, captcha, controller);
+        if (
+          !active ||
+          !editor.active ||
+          epoch !== generation ||
+          controller.signal.aborted ||
+          config.turnstileKey !== turnstileKey ||
+          config.recaptchaV3Key !== recaptchaV3Key
+        )
+          return;
+        Object.assign(comment, tokens);
+      }
       const result = await addComment({
         serverURL: config.serverURL,
         lang: config.lang,
@@ -205,6 +223,7 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
       if (active && editor.active && epoch === generation)
         editor.error = error instanceof Error ? error.message : String(error);
     } finally {
+      editor.verification = undefined;
       if (editor.active) editor.submitting = false;
     }
   }

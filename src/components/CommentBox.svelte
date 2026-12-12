@@ -14,11 +14,13 @@
     error: '',
     active: true,
   });
+  let captcha = $state<HTMLDivElement>();
   onDestroy(() => {
     editor.active = false;
+    editor.verification?.abort();
   });
   async function submit() {
-    if (await app.submit(editor, reply)) onclose?.();
+    if (await app.submit(editor, captcha, reply)) onclose?.();
   }
   const app = useApp();
   const model = app.state;
@@ -120,6 +122,9 @@
         {#if previewError}<p role="alert">{previewError}</p>{/if}
         <div class={config.commentClassName || 'sds-content'}>{@html preview}</div>
       </div>
+    {/if}
+    {#if config.turnstileKey}
+      <div bind:this={captcha} class="flex justify-center"></div>
     {/if}
     <div class="mx-[0.75em] my-[0.5em] flex flex-wrap gap-2">
       <div class="flex flex-grow-2 items-center">
