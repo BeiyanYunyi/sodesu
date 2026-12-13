@@ -22,7 +22,9 @@ init({
 });
 ```
 
-匿名用户提交评论或回复时，Sodesu 才会向评论服务器获取一次性挑战，并用浏览器内置的 Web Crypto 计算答案。页面需要使用 HTTPS 或 localhost。登录用户免验证。服务端的 `POW_SECRET` 必须保密，请勿放入前端配置。
+在 waline-docker-slim 服务端设置 `POW_ENABLED=true` 即可启用验证。服务端每次启动时自动生成签名密钥，重启后旧挑战立即失效。
+
+匿名用户提交评论或回复时，Sodesu 才会向评论服务器获取一次性挑战，并用浏览器内置的 Web Crypto 计算答案。页面需要使用 HTTPS 或 localhost。登录用户免验证。
 
 如果要用 PoW 替换 Turnstile，请同时移除客户端的 `turnstileKey` 和服务端的 `TURNSTILE_SECRET`。两者同时启用时，匿名用户需要通过两项验证。
 
