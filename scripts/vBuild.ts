@@ -28,6 +28,19 @@ for (const variant of [
   },
 ]) {
   await build({
+    // AIO embeds Svelte's browser entry, so Node cannot select its DOM-free export.
+    plugins: [
+      {
+        name: 'sodesu:guard-dom-init',
+        transform(code, id) {
+          if (!id.endsWith('/svelte/src/internal/init-operations.js')) return;
+          return code.replace(
+            'init_operations();',
+            "if (typeof window !== 'undefined') init_operations();",
+          );
+        },
+      },
+    ],
     build: {
       lib: {
         entry: variant.entry,
