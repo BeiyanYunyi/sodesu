@@ -174,7 +174,7 @@
         {/if}
       </div>
     </div>
-    {#if config.turnstileKey || config.recaptchaV3Key}
+    {#if config.turnstileKey || config.recaptchaV3Key || config.pow}
       <div
         inert={!editor.showVerification}
         class={[

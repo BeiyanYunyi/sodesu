@@ -182,15 +182,17 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
     editor.submitting = true;
     editor.error = '';
     try {
-      const { turnstileKey, recaptchaV3Key } = config;
-      if (turnstileKey || recaptchaV3Key) {
+      const { turnstileKey, recaptchaV3Key, pow, serverURL } = config;
+      const token = state.user?.token;
+      if (turnstileKey || recaptchaV3Key || (pow && !token)) {
         const controller = new AbortController();
         editor.verification = controller;
         const timer = setTimeout(() => {
           editor.showVerification = true;
         }, 150);
         try {
-          Object.assign(comment, await verifyCaptcha(config, captcha, controller));
+          const options = { turnstileKey, recaptchaV3Key, serverURL, pow: pow && !token };
+          Object.assign(comment, await verifyCaptcha(options, captcha, controller));
         } catch (error) {
           if (controller.signal.aborted && controller.signal.reason?.name === 'AbortError') return;
           throw error;
@@ -204,6 +206,9 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
           !editor.active ||
           epoch !== generation ||
           controller.signal.aborted ||
+          config.pow !== pow ||
+          config.serverURL !== serverURL ||
+          state.user?.token !== token ||
           config.turnstileKey !== turnstileKey ||
           config.recaptchaV3Key !== recaptchaV3Key
         )

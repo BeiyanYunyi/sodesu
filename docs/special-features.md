@@ -8,6 +8,24 @@ Sodesu 使用 Svelte 编写，区别于 Waline 官方前端使用的 Vue。加�
 
 此前 Sodesu 使用 Solid.js v1，相比 Vue 版可减小 75%，但 Solid.js v2 加入了（对一个评论系统而言）过于臃肿的调度器，构建后大小已和 Vue 不相上下。因此，Sodesu 决定切换到 Svelte。
 
+## 匿名评论工作量证明
+
+使用启用了 `waline-plugin-pow` 的 waline-docker-slim 服务端时，可在初始化选项中设置 `pow: true`。此选项默认关闭。
+
+```js
+import { init } from 'sodesu-comment';
+
+init({
+  el: '#comment-container',
+  serverURL: 'https://comments.example.com',
+  pow: true,
+});
+```
+
+匿名用户提交评论或回复时，Sodesu 才会向评论服务器获取一次性挑战，并用浏览器内置的 Web Crypto 计算答案。页面需要使用 HTTPS 或 localhost。登录用户免验证。服务端的 `POW_SECRET` 必须保密，请勿放入前端配置。
+
+如果要用 PoW 替换 Turnstile，请同时移除客户端的 `turnstileKey` 和服务端的 `TURNSTILE_SECRET`。两者同时启用时，匿名用户需要通过两项验证。
+
 ## 评论样式
 
 在博客中，我们有时会希望对用户的评论应用一些样式，Sodesu 提供了这个功能。

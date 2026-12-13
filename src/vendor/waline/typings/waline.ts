@@ -209,6 +209,9 @@ export interface WalineProps {
    */
   turnstileKey?: string;
 
+  /** Enable waline-plugin-pow for anonymous comments. */
+  pow?: boolean;
+
   /**
    * 文章反应
    *

@@ -1,3 +1,4 @@
+import { createHash, webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor, within } from '@testing-library/svelte';
 import { flushSync, mount, unmount } from 'svelte';
@@ -56,6 +57,80 @@ afterEach(async () => {
 });
 
 describe('Svelte app lifecycle and interactions', () => {
+  it('solves PoW only on submission and sends only the proof', async () => {
+    const salt = 'a'.repeat(22);
+    const signature = 's'.repeat(43);
+    const expires = 1900000000;
+    const challenge = createHash('sha256').update(`${salt}:3`).digest('base64url');
+    const data = { salt, signature, expires, challenge, max: 4 };
+    const fetch = vi.fn(async () => Response.json({ errno: 0, data }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('crypto', webcrypto);
+    try {
+      const { root } = create({ pow: true });
+      const input = root.querySelector('textarea')!;
+      await fireEvent.input(input, { target: { value: 'draft' } });
+      expect(fetch).not.toHaveBeenCalled();
+      vi.mocked(addComment).mockResolvedValueOnce({ errno: 0, data: comment(3) } as never);
+      await fireEvent.submit(input.form!);
+      await waitFor(() => expect(input.value).toBe(''));
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        'https://comments.example/api/pow',
+        expect.objectContaining({ signal: expect.anything() }),
+      );
+      expect(vi.mocked(addComment).mock.calls[0][0].comment).toMatchObject({
+        pow: { salt, answer: 3, signature, expires },
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the draft and refuses excessive PoW work', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        errno: 0,
+        data: {
+          salt: 'a'.repeat(22),
+          signature: 's'.repeat(43),
+          challenge: 'a'.repeat(43),
+          expires: 1900000000,
+          max: 4097,
+        },
+      }),
+    );
+    try {
+      const { root, query } = create({ pow: true });
+      const input = root.querySelector('textarea')!;
+      await fireEvent.input(input, { target: { value: 'draft' } });
+      await fireEvent.submit(input.form!);
+      await query.findByText('Invalid PoW challenge');
+      expect(input.value).toBe('draft');
+      expect(addComment).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('aborts an outstanding PoW request without submitting', async () => {
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const { root, query } = create({ pow: true });
+      const input = root.querySelector('textarea')!;
+      await fireEvent.input(input, { target: { value: 'draft' } });
+      await fireEvent.submit(input.form!);
+      await fireEvent.click(await query.findByRole('button', { name: 'Cancel verification' }));
+      expect(fetch).toHaveBeenCalledWith(expect.any(String), {
+        signal: expect.objectContaining({ aborted: true }),
+      });
+      expect(input.value).toBe('draft');
+      expect(addComment).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders Turnstile directly after loading the async script', async () => {
     const { root } = create({ turnstileKey: 'site' });
     const input = root.querySelector('textarea')!;

@@ -1,3 +1,6 @@
+import { solvePow } from './pow';
+import type { WalineConfig } from '../vendor/waline/utils/config';
+
 interface Turnstile {
   render(
     container: HTMLElement,
@@ -102,7 +105,12 @@ async function turnstile(key: string, container: HTMLElement, signal: AbortSigna
 }
 
 export async function verifyCaptcha(
-  { turnstileKey, recaptchaV3Key }: { turnstileKey?: string; recaptchaV3Key?: string },
+  {
+    turnstileKey,
+    recaptchaV3Key,
+    pow,
+    serverURL,
+  }: Pick<WalineConfig, 'turnstileKey' | 'recaptchaV3Key' | 'pow' | 'serverURL'>,
   container: HTMLElement | undefined,
   controller: AbortController,
 ) {
@@ -111,7 +119,11 @@ export async function verifyCaptcha(
   const cancelled = new Promise<never>((_, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
-  const tokens: { turnstile?: string; recaptchaV3?: string } = {};
+  const tokens: {
+    turnstile?: string;
+    recaptchaV3?: string;
+    pow?: Awaited<ReturnType<typeof solvePow>>;
+  } = {};
   try {
     if (turnstileKey) {
       if (!container) throw new Error('Turnstile unavailable');
@@ -125,6 +137,7 @@ export async function verifyCaptcha(
       tokens.recaptchaV3 = await Promise.race([recaptcha(recaptchaV3Key, signal), cancelled]);
       if (!tokens.recaptchaV3) throw new Error('reCAPTCHA verification failed');
     }
+    if (pow) tokens.pow = await Promise.race([solvePow(serverURL, signal), cancelled]);
     return tokens;
   } finally {
     clearTimeout(timeout);
