@@ -218,10 +218,15 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
       const result = await addComment({
         serverURL: config.serverURL,
         lang: config.lang,
-        token: state.user?.token || '',
+        token: token || '',
         comment,
       });
       if (!active || epoch !== generation) return;
+      if (result.errno === 401 && token && token === state.user?.token) {
+        clearSession();
+        editor.error = config.locale.sessionExpired ?? config.locale.login;
+        return;
+      }
       if (result.errmsg || !result.data) throw new Error(result.errmsg || 'Empty comment response');
       const added = result.data;
       const root = 'rid' in added && state.data.find((item) => item.objectId === added.rid);
@@ -281,9 +286,12 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
     loginWindow = window.open(url, '_blank', 'width=1024,height=600');
     if (!loginWindow) fail(new Error('Please allow popups to log in.'));
   }
-  function signOut() {
+  function clearSession() {
     state.user = null;
     persist('WALINE_USER', null);
+  }
+  function signOut() {
+    clearSession();
     void refresh();
   }
   function openProfile() {

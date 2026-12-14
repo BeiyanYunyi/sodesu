@@ -58,6 +58,20 @@ afterEach(async () => {
 });
 
 describe('Svelte app lifecycle and interactions', () => {
+  it('skips PoW with a token and keeps the draft when the session expires', async () => {
+    sessionStorage.setItem('WALINE_USER', JSON.stringify({ token: 'expired' }));
+    const { root, query } = create({ pow: true });
+    const input = root.querySelector('textarea')!;
+    await fireEvent.input(input, { target: { value: 'draft' } });
+    vi.mocked(addComment).mockResolvedValueOnce({ errno: 401, errmsg: 'Unauthorized' });
+    await fireEvent.submit(input.form!);
+    await query.findByText('Your session has expired. Please sign in again before submitting.');
+    expect(sessionStorage.getItem('WALINE_USER')).toBeNull();
+    expect(input.value).toBe('draft');
+    expect(addComment).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(addComment).mock.calls[0][0].comment).not.toHaveProperty('pow');
+  });
+
   it('solves PoW only on submission and sends only the proof', async () => {
     const salt = 'a'.repeat(22);
     const signature = 's'.repeat(43);
