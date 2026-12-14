@@ -10,7 +10,7 @@ Sodesu 使用 Svelte 编写，区别于 Waline 官方前端使用的 Vue。加�
 
 ## 匿名评论工作量证明
 
-使用启用了 `waline-plugin-pow` 的 waline-docker-slim 服务端时，可在初始化选项中设置 `pow: true`。此选项默认关闭。
+使用支持工作量证明的 Waline 服务端（`@waline/vercel` 1.44.0 起）时，可在初始化选项中设置 `pow: true`。此选项默认关闭。
 
 ```js
 import { init } from 'sodesu-comment';
@@ -22,7 +22,7 @@ init({
 });
 ```
 
-在 waline-docker-slim 服务端设置 `POW_ENABLED=true` 即可启用验证。服务端每次启动时自动生成签名密钥，重启后旧挑战立即失效。
+在服务端设置环境变量 `POW_SECRET` 启用验证。请生成随机密钥并仅保存在服务端。从旧版 waline-docker-slim 迁移时，请将 `POW_ENABLED=true` 替换为 `POW_SECRET`，否则服务端不会启用验证。
 
 匿名用户提交评论或回复时，Sodesu 才会向评论服务器获取一次性挑战，并用浏览器内置的 Web Crypto 计算答案。页面需要使用 HTTPS 或 localhost。登录用户免验证。
 

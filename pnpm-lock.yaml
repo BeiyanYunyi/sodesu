@@ -191,8 +191,8 @@ importers:
   .:
     dependencies:
       '@waline/api':
-        specifier: 1.1.2
-        version: 1.1.2
+        specifier: 1.2.0
+        version: 1.2.0
       '@webc.site/math':
         specifier: ^0.1.41
         version: 0.1.41
@@ -1835,8 +1835,8 @@ packages:
   '@vueuse/shared@12.8.2':
     resolution: {integrity: sha512-dznP38YzxZoNloI0qpEfpkms8knDtaoQ6Y/sfS0L7Yki4zh40LFHEhur0odJC6xTHG5dxWVPiUWBXn+wCG2s5w==}
 
-  '@waline/api@1.1.2':
-    resolution: {integrity: sha512-r1H+XL+/Ww4qXv8vjq09HJQtMvYqMofgfueuokgsDW1kJ9/6CYY7g6LkksYlDJmWm0aqkLR/9ZTI/bbozL4FBA==}
+  '@waline/api@1.2.0':
+    resolution: {integrity: sha512-lQ6Kmc714us98pLJofiDo4XaWp2sh5lAjmlZjBBAHB/q3wT40cGIEuND9XgXncYFrXPBAkqofzSlNHJDsm1yDg==}
     engines: {node: '>=22'}
 
   '@webc.site/math@0.1.41':
@@ -4192,7 +4192,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@waline/api@1.1.2': {}
+  '@waline/api@1.2.0': {}
 
   '@webc.site/math@0.1.41': {}
 

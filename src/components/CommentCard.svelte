@@ -7,7 +7,7 @@
   import LikeIcon from './LikeIcon.svelte';
   import ReplyIcon from './ReplyIcon.svelte';
   import VerifiedIcon from './VerifiedIcon.svelte';
-  let { comment, rootId }: { comment: Comment; rootId: number } = $props();
+  let { comment, rootId }: { comment: Comment; rootId: Comment['objectId'] } = $props();
   const app = useApp();
   const model = app.state;
   const locale = $derived(app.config.locale);

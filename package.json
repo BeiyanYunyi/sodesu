@@ -84,7 +84,7 @@
     "svelte": "^5.60.0"
   },
   "dependencies": {
-    "@waline/api": "1.1.2",
+    "@waline/api": "1.2.0",
     "@webc.site/math": "^0.1.41"
   },
   "devDependencies": {

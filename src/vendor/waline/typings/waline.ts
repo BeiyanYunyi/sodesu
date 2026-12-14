@@ -209,7 +209,7 @@ export interface WalineProps {
    */
   turnstileKey?: string;
 
-  /** Enable waline-plugin-pow for anonymous comments. */
+  /** Enable proof of work for anonymous comments. Requires POW_SECRET on the server. */
   pow?: boolean;
 
   /**

@@ -1,4 +1,4 @@
-import { solvePow } from './pow';
+import { solvePow } from '@waline/api';
 import type { WalineConfig } from '../vendor/waline/utils/config';
 
 interface Turnstile {

@@ -1,5 +1,7 @@
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@waline/api@1.2.0'
 overrides:
   is-core-module: 'npm:@nolyfill/is-core-module@^1'
   safe-buffer: 'npm:@nolyfill/safe-buffer@^1'

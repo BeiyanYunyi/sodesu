@@ -7,7 +7,8 @@ import NativeHost from './NativeHost.svelte';
 import { init } from '../src/index';
 import { getComment, addComment, updateComment } from '@waline/api';
 
-vi.mock('@waline/api', () => ({
+vi.mock('@waline/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@waline/api')>()),
   getComment: vi.fn(),
   addComment: vi.fn(),
   updateComment: vi.fn(),

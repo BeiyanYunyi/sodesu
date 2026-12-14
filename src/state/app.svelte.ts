@@ -13,18 +13,19 @@ export const sortKeys = {
   oldest: 'insertedAt_asc',
   hottest: 'like_desc',
 } as const;
+type CommentId = WalineComment['objectId'];
 export type Comment = Omit<WalineComment, 'children'> & {
   children?: Comment[];
   time?: number;
   sticky?: boolean;
-  pid?: number;
-  rid?: number;
+  pid?: CommentId;
+  rid?: CommentId;
   reply_user?: { nick: string; link: string; avatar: string };
 };
 
 export interface ReplyTarget {
-  id: number;
-  rootId: number;
+  id: CommentId;
+  rootId: CommentId;
   nick: string;
 }
 export interface EditorState {
@@ -75,10 +76,10 @@ export function createAppState(options: () => Omit<SodesuInitOptions, 'el'>, id:
     error: '',
     sorting: options().commentSorting ?? 'latest',
     editorRevision: 0,
-    replyId: null as number | null,
+    replyId: null as CommentId | null,
     user: null as UserInfo | null,
-    likes: [] as (number | string)[],
-    pendingLikes: [] as number[],
+    likes: [] as CommentId[],
+    pendingLikes: [] as CommentId[],
     meta: { nick: '', mail: '', link: '' },
   });
   let active = true;
